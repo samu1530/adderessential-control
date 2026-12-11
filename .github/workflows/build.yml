@@ -1,0 +1,27 @@
+name: Windows exe
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update
+      - name: Build
+        shell: bash
+        run: |
+          # Works with the files at the top of the repository or inside a folder.
+          toml=$(git grep -l 'name = "adder-control"' -- '*Cargo.toml' | head -n 1 || true)
+          if [ -z "$toml" ]; then echo "The Adder Control files are not in this repository."; exit 1; fi
+          cd "$(dirname "$toml")"
+          cargo +stable build --release --locked
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp target/release/adder-control.exe "$GITHUB_WORKSPACE/out/"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: adder-control
+          path: out/adder-control.exe
+          if-no-files-found: error
